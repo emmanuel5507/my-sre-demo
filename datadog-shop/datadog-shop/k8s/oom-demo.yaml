@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom-demo
+  namespace: shop
+  labels:
+    tags.datadoghq.com/env: lab
+    tags.datadoghq.com/service: oom-demo
+    tags.datadoghq.com/version: "1"
+spec:
+  restartPolicy: Always
+  containers:
+    - name: allocate
+      image: python:3.12-slim
+      command: [python, -u, -c]
+      args:
+        - "import time; print('allocating beyond 64Mi limit', flush=True); time.sleep(10); x=bytearray(128*1024*1024); time.sleep(60)"
+      resources:
+        requests: {cpu: 50m, memory: 32Mi}
+        limits: {cpu: 200m, memory: 64Mi}

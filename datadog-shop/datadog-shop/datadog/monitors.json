@@ -1,0 +1,170 @@
+[
+  {
+    "name": "[Trace Coffee] P95 latency > 1 second",
+    "type": "query alert",
+    "query": "percentile(last_5m):p95:trace.flask.request{env:lab} by {service} > 1",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1,
+        "warning": 0.5
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[Trace Coffee] 5xx error rate > 5 percent",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.flask.request.errors{env:lab} by {service}.as_count() / sum:trace.flask.request.hits{env:lab} by {service}.as_count() * 100 > 5",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 5,
+        "warning": 2
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[Trace Coffee] Readiness check failing",
+    "type": "service check",
+    "query": "\"http.can_connect\".over(\"env:lab\",\"app:trace-coffee\").by(\"service\").last(3).count_by_status()",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 3,
+        "warning": 1,
+        "ok": 1
+      },
+      "include_tags": true,
+      "notify_no_data": true,
+      "require_full_window": false,
+      "renotify_interval": 0,
+      "no_data_timeframe": 5
+    }
+  },
+  {
+    "name": "[Trace Coffee] Container CPU > 85 percent of limit",
+    "type": "query alert",
+    "query": "avg(last_10m):avg:container.cpu.usage{env:lab} by {service,container_name} / avg:container.cpu.limit{env:lab} by {service,container_name} * 100 > 85",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 85,
+        "warning": 70
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[Trace Coffee] Container memory > 85 percent of limit",
+    "type": "query alert",
+    "query": "avg(last_5m):avg:container.memory.usage{env:lab} by {service,container_name} / avg:container.memory.limit{env:lab} by {service,container_name} * 100 > 85",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 85,
+        "warning": 70
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[Trace Coffee] Container restart increase",
+    "type": "query alert",
+    "query": "change(max(last_5m),last_5m):max:container.restarts{env:lab} by {service,container_name} > 0",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[Trace Coffee] Unexpected checkout traffic > 20 RPS",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:trace.flask.request.hits{env:lab,service:frontend,resource_name:post_/checkout}.as_rate() > 20",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 20,
+        "warning": 10
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[Trace Coffee] No frontend traffic while load generator expected",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.flask.request.hits{env:lab,service:frontend,resource_name:post_/checkout}.as_count() < 1",
+    "message": "{{#is_alert}}Investigate service={{service.name}} in env:lab. Open Trace Coffee dashboard -> APM service -> slow/error trace -> Logs. Compare version and downstream spans. Follow docs/INCIDENTS.md.{{/is_alert}}\n{{#is_recovery}}Signal recovered; confirm checkout succeeds and remove fault injection.{{/is_recovery}}\n__NOTIFY__",
+    "tags": [
+      "app:trace-coffee",
+      "env:lab",
+      "team:platform"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1
+      },
+      "include_tags": true,
+      "notify_no_data": false,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  }
+]

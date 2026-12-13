@@ -1,0 +1,4 @@
+-r services/requirements.txt
+pytest==9.2.0
+PyYAML==6.0.4
+datadog-api-client==2.63.0

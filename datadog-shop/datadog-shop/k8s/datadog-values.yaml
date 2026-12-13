@@ -1,0 +1,31 @@
+datadog:
+  site: datadoghq.com
+  apiKeyExistingSecret: datadog-secret
+  clusterName: trace-coffee-local
+  tags: [env:lab, app:trace-coffee, team:platform]
+  apm:
+    portEnabled: true
+  dogstatsd:
+    useHostPort: true
+    nonLocalTraffic: true
+  logs:
+    enabled: true
+    containerCollectAll: false
+  kubeStateMetricsCore:
+    enabled: true
+  env:
+    - name: DD_SECRET_BACKEND_TYPE
+      value: file.text
+    - name: DD_SECRET_BACKEND_CONFIG
+      value: '{"secrets_path":"/run/lab-secrets"}'
+clusterAgent:
+  enabled: true
+agents:
+  volumes:
+    - name: db-monitor-secret
+      secret:
+        secretName: db-monitor-secret
+  volumeMounts:
+    - name: db-monitor-secret
+      mountPath: /run/lab-secrets
+      readOnly: true

@@ -1,0 +1,82 @@
+[
+  {
+    "schema-version": "v2.2",
+    "dd-service": "frontend",
+    "team": "platform",
+    "application": "trace-coffee",
+    "description": "Trace Coffee frontend service; lab only.",
+    "tier": "2",
+    "type": "web",
+    "languages": [
+      "python"
+    ],
+    "lifecycle": "experimental",
+    "tags": [
+      "env:lab"
+    ]
+  },
+  {
+    "schema-version": "v2.2",
+    "dd-service": "gateway",
+    "team": "platform",
+    "application": "trace-coffee",
+    "description": "Trace Coffee gateway service; lab only.",
+    "tier": "2",
+    "type": "web",
+    "languages": [
+      "python"
+    ],
+    "lifecycle": "experimental",
+    "tags": [
+      "env:lab"
+    ]
+  },
+  {
+    "schema-version": "v2.2",
+    "dd-service": "user",
+    "team": "platform",
+    "application": "trace-coffee",
+    "description": "Trace Coffee user service; lab only.",
+    "tier": "2",
+    "type": "web",
+    "languages": [
+      "python"
+    ],
+    "lifecycle": "experimental",
+    "tags": [
+      "env:lab"
+    ]
+  },
+  {
+    "schema-version": "v2.2",
+    "dd-service": "order",
+    "team": "platform",
+    "application": "trace-coffee",
+    "description": "Trace Coffee order service; lab only.",
+    "tier": "2",
+    "type": "web",
+    "languages": [
+      "python"
+    ],
+    "lifecycle": "experimental",
+    "tags": [
+      "env:lab"
+    ]
+  },
+  {
+    "schema-version": "v2.2",
+    "dd-service": "payment",
+    "team": "platform",
+    "application": "trace-coffee",
+    "description": "Trace Coffee payment service; lab only.",
+    "tier": "2",
+    "type": "web",
+    "languages": [
+      "python"
+    ],
+    "lifecycle": "experimental",
+    "tags": [
+      "env:lab"
+    ]
+  }
+]

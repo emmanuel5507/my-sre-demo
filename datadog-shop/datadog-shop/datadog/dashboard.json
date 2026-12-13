@@ -1,0 +1,543 @@
+{
+  "title": "Trace Coffee \u2014 end-to-end observability",
+  "description": "Lab dashboard: APM, containers, DB, logs, releases; optional K8s/DBM widgets.",
+  "layout_type": "ordered",
+  "reflow_type": "fixed",
+  "template_variables": [
+    {
+      "name": "env",
+      "prefix": "env",
+      "default": "lab"
+    },
+    {
+      "name": "service",
+      "prefix": "service",
+      "default": "*"
+    }
+  ],
+  "widgets": [
+    {
+      "definition": {
+        "type": "note",
+        "content": "Trace Coffee | Start with frontend checkout health, then select a service and inspect the slow/error trace. Empty Kubernetes panels are expected on Compose. Lab thresholds are examples; baseline before paging.",
+        "background_color": "white",
+        "font_size": "14",
+        "text_align": "left",
+        "show_tick": false
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "manage_status",
+        "title": "Application monitor status",
+        "summary_type": "monitors",
+        "display_format": "countsAndList",
+        "color_preference": "background",
+        "hide_zero_counts": true,
+        "show_last_triggered": true,
+        "sort": "status,asc",
+        "query": "tag:app:trace-coffee"
+      },
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "APM P50 by service (seconds)",
+        "requests": [
+          {
+            "q": "p50:trace.flask.request{$env,$service} by {service}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 3,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "APM P95 by service (seconds)",
+        "requests": [
+          {
+            "q": "p95:trace.flask.request{$env,$service} by {service}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 3,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "APM P99 by service (seconds)",
+        "requests": [
+          {
+            "q": "p99:trace.flask.request{$env,$service} by {service}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 6,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Requests per second by service",
+        "requests": [
+          {
+            "q": "sum:trace.flask.request.hits{$env,$service} by {service}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 6,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Errors per second by service",
+        "requests": [
+          {
+            "q": "sum:trace.flask.request.errors{$env,$service} by {service}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 9,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Server error rate (%)",
+        "requests": [
+          {
+            "q": "100 * default_zero(sum:trace.flask.request.errors{$env,$service} by {service}.as_rate()) / sum:trace.flask.request.hits{$env,$service} by {service}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 9,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "servicemap",
+        "title": "Gateway dependencies",
+        "service": "gateway",
+        "filters": [
+          "env:lab"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 12,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Slow endpoints P95 (seconds)",
+        "requests": [
+          {
+            "q": "p95:trace.flask.request{$env,$service} by {service,resource_name}"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 12,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Failing endpoint requests",
+        "requests": [
+          {
+            "q": "sum:trace.flask.request.errors{$env,$service} by {service,resource_name}.as_count()"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 15,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Release comparison P95",
+        "requests": [
+          {
+            "q": "p95:trace.flask.request{$env,$service} by {service,version}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 15,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Host CPU busy (%)",
+        "requests": [
+          {
+            "q": "100 - avg:system.cpu.idle{$env} by {host}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Host usable memory fraction",
+        "requests": [
+          {
+            "q": "avg:system.mem.pct_usable{$env} by {host}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 18,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Disk used fraction",
+        "requests": [
+          {
+            "q": "max:system.disk.in_use{$env} by {host,device}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 21,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Network receive bytes/sec",
+        "requests": [
+          {
+            "q": "sum:system.net.bytes_rcvd{$env} by {host}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 21,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Network send bytes/sec",
+        "requests": [
+          {
+            "q": "sum:system.net.bytes_sent{$env} by {host}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 24,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Container CPU (% of configured limit)",
+        "requests": [
+          {
+            "q": "100 * avg:container.cpu.usage{$env,$service} by {service,container_name} / avg:container.cpu.limit{$env,$service} by {service,container_name}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 24,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Container memory (% of limit)",
+        "requests": [
+          {
+            "q": "100 * avg:container.memory.usage{$env,$service} by {service,container_name} / avg:container.memory.limit{$env,$service} by {service,container_name}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 27,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Container restart counter",
+        "requests": [
+          {
+            "q": "max:container.restarts{$env,$service} by {service,container_name}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 27,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Postgres connections",
+        "requests": [
+          {
+            "q": "sum:postgresql.connections{$env,service:postgres} by {db}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 30,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Postgres commits",
+        "requests": [
+          {
+            "q": "sum:postgresql.commits{$env,service:postgres} by {db}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 30,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Kubernetes restarts (K8s only)",
+        "requests": [
+          {
+            "q": "max:kubernetes_state.container.restarts{kube_namespace:shop} by {pod_name,kube_container_name}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 33,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Kubernetes unavailable replicas (K8s only)",
+        "requests": [
+          {
+            "q": "max:kubernetes_state.deployment.replicas_unavailable{kube_namespace:shop} by {kube_deployment}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 33,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Kubernetes memory bytes (K8s only)",
+        "requests": [
+          {
+            "q": "avg:kubernetes.memory.usage{kube_namespace:shop} by {pod_name}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 36,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Kubernetes CPU cores (K8s only)",
+        "requests": [
+          {
+            "q": "avg:kubernetes.cpu.usage.total{kube_namespace:shop} by {pod_name} / 1000000000",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 36,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "DBM query time (optional DBM)",
+        "requests": [
+          {
+            "q": "sum:postgresql.queries.time{$env,service:postgres} by {query_signature}",
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 39,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "log_stream",
+        "title": "Trace-correlated application logs",
+        "query": "env:lab (service:frontend OR service:gateway OR service:user OR service:order OR service:payment)",
+        "indexes": [
+          "*"
+        ],
+        "columns": [
+          "timestamp",
+          "service",
+          "status",
+          "message"
+        ],
+        "show_date_column": true,
+        "show_message_column": true,
+        "sort": {
+          "column": "timestamp",
+          "order": "desc"
+        }
+      },
+      "layout": {
+        "x": 6,
+        "y": 39,
+        "width": 6,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "type": "event_stream",
+        "title": "Deployments",
+        "query": "tags:app:trace-coffee tags:deployment",
+        "event_size": "s"
+      },
+      "layout": {
+        "x": 0,
+        "y": 42,
+        "width": 6,
+        "height": 3
+      }
+    }
+  ]
+}

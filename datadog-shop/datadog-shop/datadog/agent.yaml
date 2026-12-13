@@ -1,0 +1,9 @@
+# Native docker.secrets backend requires Agent >= 7.75.
+api_key: ENC[dd_api_key]
+secret_backend_type: docker.secrets
+apm_config:
+  enabled: true
+  apm_non_local_traffic: true
+logs_enabled: true
+logs_config:
+  container_collect_all: false

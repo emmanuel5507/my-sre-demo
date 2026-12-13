@@ -1,0 +1,1331 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "name": "shop"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "faults",
+        "namespace": "shop"
+      },
+      "data": {
+        "faults.json": "{}"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "db-init",
+        "namespace": "shop"
+      },
+      "data": {
+        "10-init.sh": "#!/bin/sh\nset -eu\nAPP_PASSWORD=$(cat /run/secrets/db_app_password)\nMON_PASSWORD=$(cat /run/secrets/db_monitor_password)\npsql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\" --set=app_password=\"$APP_PASSWORD\" --set=mon_password=\"$MON_PASSWORD\" <<'SQL'\nCREATE USER shop WITH PASSWORD :'app_password';\nCREATE USER datadog WITH PASSWORD :'mon_password';\nGRANT pg_monitor TO datadog;\nCREATE EXTENSION IF NOT EXISTS pg_stat_statements;\nCREATE TABLE users (id INTEGER PRIMARY KEY, tier TEXT NOT NULL);\nINSERT INTO users VALUES (1,'standard'),(2,'premium'),(3,'standard');\nCREATE TABLE orders (id UUID PRIMARY KEY, user_id INTEGER REFERENCES users(id), amount_cents INTEGER NOT NULL, payment_status TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now());\nGRANT CONNECT ON DATABASE shop TO shop, datadog;\nGRANT USAGE ON SCHEMA public TO shop, datadog;\nGRANT SELECT ON users TO shop;\nGRANT SELECT, INSERT ON orders TO shop;\nSQL\n"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "pgdata",
+        "namespace": "shop"
+      },
+      "spec": {
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "1Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "frontend",
+        "namespace": "shop",
+        "labels": {
+          "app": "frontend",
+          "tags.datadoghq.com/env": "lab",
+          "tags.datadoghq.com/service": "frontend",
+          "tags.datadoghq.com/version": "1.0.0"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "frontend"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "frontend",
+              "tags.datadoghq.com/env": "lab",
+              "tags.datadoghq.com/service": "frontend",
+              "tags.datadoghq.com/version": "1.0.0"
+            },
+            "annotations": {
+              "ad.datadoghq.com/frontend.logs": "[{\"source\": \"python\", \"service\": \"frontend\"}]",
+              "ad.datadoghq.com/frontend.checks": "{\"http_check\": {\"init_config\": {}, \"instances\": [{\"name\": \"frontend\", \"url\": \"http://%%host%%:8000/readyz\", \"tags\": [\"env:lab\", \"app:trace-coffee\", \"service:frontend\"]}]}}"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "name": "frontend",
+                "image": "trace-coffee-frontend:1.0.0",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "containerPort": 8000
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "DD_TRACE_AGENT_PORT",
+                    "value": "8126"
+                  },
+                  {
+                    "name": "DD_LOGS_INJECTION",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_PROPAGATION_STYLE",
+                    "value": "datadog,tracecontext"
+                  },
+                  {
+                    "name": "DD_TRACE_SPAN_ATTRIBUTE_SCHEMA",
+                    "value": "v0"
+                  },
+                  {
+                    "name": "DD_TRACE_PEER_SERVICE_DEFAULTS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_SAMPLE_RATE",
+                    "value": "1.0"
+                  },
+                  {
+                    "name": "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_RUNTIME_METRICS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_DOGSTATSD_PORT",
+                    "value": "8125"
+                  },
+                  {
+                    "name": "DD_TAGS",
+                    "value": "app:trace-coffee,team:platform"
+                  },
+                  {
+                    "name": "DD_TRACE_HEADER_TAGS",
+                    "value": ""
+                  },
+                  {
+                    "name": "DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP",
+                    "value": ".*"
+                  },
+                  {
+                    "name": "FAULT_FILE",
+                    "value": "/config/faults.json"
+                  },
+                  {
+                    "name": "DD_ENV",
+                    "value": "lab"
+                  },
+                  {
+                    "name": "DD_VERSION",
+                    "value": "1.0.0"
+                  },
+                  {
+                    "name": "DD_SERVICE",
+                    "value": "frontend"
+                  },
+                  {
+                    "name": "SERVICE_ROLE",
+                    "value": "frontend"
+                  },
+                  {
+                    "name": "DD_PROFILING_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "DD_AGENT_HOST",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "fieldPath": "status.hostIP"
+                      }
+                    }
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "faults",
+                    "mountPath": "/config",
+                    "readOnly": true
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "384Mi"
+                  }
+                },
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "runAsUser": 10001,
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 15,
+                  "timeoutSeconds": 3
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 4
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 30
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {}
+              },
+              {
+                "name": "faults",
+                "configMap": {
+                  "name": "faults"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "frontend",
+        "namespace": "shop"
+      },
+      "spec": {
+        "selector": {
+          "app": "frontend"
+        },
+        "ports": [
+          {
+            "port": 8000,
+            "targetPort": 8000
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "gateway",
+        "namespace": "shop",
+        "labels": {
+          "app": "gateway",
+          "tags.datadoghq.com/env": "lab",
+          "tags.datadoghq.com/service": "gateway",
+          "tags.datadoghq.com/version": "1.0.0"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "gateway"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "gateway",
+              "tags.datadoghq.com/env": "lab",
+              "tags.datadoghq.com/service": "gateway",
+              "tags.datadoghq.com/version": "1.0.0"
+            },
+            "annotations": {
+              "ad.datadoghq.com/gateway.logs": "[{\"source\": \"python\", \"service\": \"gateway\"}]",
+              "ad.datadoghq.com/gateway.checks": "{\"http_check\": {\"init_config\": {}, \"instances\": [{\"name\": \"gateway\", \"url\": \"http://%%host%%:8000/readyz\", \"tags\": [\"env:lab\", \"app:trace-coffee\", \"service:gateway\"]}]}}"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "name": "gateway",
+                "image": "trace-coffee-gateway:1.0.0",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "containerPort": 8000
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "DD_TRACE_AGENT_PORT",
+                    "value": "8126"
+                  },
+                  {
+                    "name": "DD_LOGS_INJECTION",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_PROPAGATION_STYLE",
+                    "value": "datadog,tracecontext"
+                  },
+                  {
+                    "name": "DD_TRACE_SPAN_ATTRIBUTE_SCHEMA",
+                    "value": "v0"
+                  },
+                  {
+                    "name": "DD_TRACE_PEER_SERVICE_DEFAULTS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_SAMPLE_RATE",
+                    "value": "1.0"
+                  },
+                  {
+                    "name": "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_RUNTIME_METRICS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_DOGSTATSD_PORT",
+                    "value": "8125"
+                  },
+                  {
+                    "name": "DD_TAGS",
+                    "value": "app:trace-coffee,team:platform"
+                  },
+                  {
+                    "name": "DD_TRACE_HEADER_TAGS",
+                    "value": ""
+                  },
+                  {
+                    "name": "DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP",
+                    "value": ".*"
+                  },
+                  {
+                    "name": "FAULT_FILE",
+                    "value": "/config/faults.json"
+                  },
+                  {
+                    "name": "DD_ENV",
+                    "value": "lab"
+                  },
+                  {
+                    "name": "DD_VERSION",
+                    "value": "1.0.0"
+                  },
+                  {
+                    "name": "DD_SERVICE",
+                    "value": "gateway"
+                  },
+                  {
+                    "name": "SERVICE_ROLE",
+                    "value": "gateway"
+                  },
+                  {
+                    "name": "DD_PROFILING_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "DD_AGENT_HOST",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "fieldPath": "status.hostIP"
+                      }
+                    }
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "faults",
+                    "mountPath": "/config",
+                    "readOnly": true
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "384Mi"
+                  }
+                },
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "runAsUser": 10001,
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 15,
+                  "timeoutSeconds": 3
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 4
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 30
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {}
+              },
+              {
+                "name": "faults",
+                "configMap": {
+                  "name": "faults"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "gateway",
+        "namespace": "shop"
+      },
+      "spec": {
+        "selector": {
+          "app": "gateway"
+        },
+        "ports": [
+          {
+            "port": 8000,
+            "targetPort": 8000
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "user",
+        "namespace": "shop",
+        "labels": {
+          "app": "user",
+          "tags.datadoghq.com/env": "lab",
+          "tags.datadoghq.com/service": "user",
+          "tags.datadoghq.com/version": "1.0.0"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "user"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "user",
+              "tags.datadoghq.com/env": "lab",
+              "tags.datadoghq.com/service": "user",
+              "tags.datadoghq.com/version": "1.0.0"
+            },
+            "annotations": {
+              "ad.datadoghq.com/user.logs": "[{\"source\": \"python\", \"service\": \"user\"}]",
+              "ad.datadoghq.com/user.checks": "{\"http_check\": {\"init_config\": {}, \"instances\": [{\"name\": \"user\", \"url\": \"http://%%host%%:8000/readyz\", \"tags\": [\"env:lab\", \"app:trace-coffee\", \"service:user\"]}]}}"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "name": "user",
+                "image": "trace-coffee-user:1.0.0",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "containerPort": 8000
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "DD_TRACE_AGENT_PORT",
+                    "value": "8126"
+                  },
+                  {
+                    "name": "DD_LOGS_INJECTION",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_PROPAGATION_STYLE",
+                    "value": "datadog,tracecontext"
+                  },
+                  {
+                    "name": "DD_TRACE_SPAN_ATTRIBUTE_SCHEMA",
+                    "value": "v0"
+                  },
+                  {
+                    "name": "DD_TRACE_PEER_SERVICE_DEFAULTS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_SAMPLE_RATE",
+                    "value": "1.0"
+                  },
+                  {
+                    "name": "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_RUNTIME_METRICS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_DOGSTATSD_PORT",
+                    "value": "8125"
+                  },
+                  {
+                    "name": "DD_TAGS",
+                    "value": "app:trace-coffee,team:platform"
+                  },
+                  {
+                    "name": "DD_TRACE_HEADER_TAGS",
+                    "value": ""
+                  },
+                  {
+                    "name": "DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP",
+                    "value": ".*"
+                  },
+                  {
+                    "name": "FAULT_FILE",
+                    "value": "/config/faults.json"
+                  },
+                  {
+                    "name": "DD_ENV",
+                    "value": "lab"
+                  },
+                  {
+                    "name": "DD_VERSION",
+                    "value": "1.0.0"
+                  },
+                  {
+                    "name": "DD_SERVICE",
+                    "value": "user"
+                  },
+                  {
+                    "name": "SERVICE_ROLE",
+                    "value": "user"
+                  },
+                  {
+                    "name": "DD_PROFILING_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "DD_AGENT_HOST",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "fieldPath": "status.hostIP"
+                      }
+                    }
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "faults",
+                    "mountPath": "/config",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "db-password",
+                    "mountPath": "/run/secrets",
+                    "readOnly": true
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "384Mi"
+                  }
+                },
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "runAsUser": 10001,
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 15,
+                  "timeoutSeconds": 3
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 4
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 30
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {}
+              },
+              {
+                "name": "faults",
+                "configMap": {
+                  "name": "faults"
+                }
+              },
+              {
+                "name": "db-password",
+                "secret": {
+                  "secretName": "shop-db",
+                  "items": [
+                    {
+                      "key": "db_app_password",
+                      "path": "db_app_password"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "user",
+        "namespace": "shop"
+      },
+      "spec": {
+        "selector": {
+          "app": "user"
+        },
+        "ports": [
+          {
+            "port": 8000,
+            "targetPort": 8000
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "order",
+        "namespace": "shop",
+        "labels": {
+          "app": "order",
+          "tags.datadoghq.com/env": "lab",
+          "tags.datadoghq.com/service": "order",
+          "tags.datadoghq.com/version": "1.0.0"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "order"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "order",
+              "tags.datadoghq.com/env": "lab",
+              "tags.datadoghq.com/service": "order",
+              "tags.datadoghq.com/version": "1.0.0"
+            },
+            "annotations": {
+              "ad.datadoghq.com/order.logs": "[{\"source\": \"python\", \"service\": \"order\"}]",
+              "ad.datadoghq.com/order.checks": "{\"http_check\": {\"init_config\": {}, \"instances\": [{\"name\": \"order\", \"url\": \"http://%%host%%:8000/readyz\", \"tags\": [\"env:lab\", \"app:trace-coffee\", \"service:order\"]}]}}"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "name": "order",
+                "image": "trace-coffee-order:1.0.0",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "containerPort": 8000
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "DD_TRACE_AGENT_PORT",
+                    "value": "8126"
+                  },
+                  {
+                    "name": "DD_LOGS_INJECTION",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_PROPAGATION_STYLE",
+                    "value": "datadog,tracecontext"
+                  },
+                  {
+                    "name": "DD_TRACE_SPAN_ATTRIBUTE_SCHEMA",
+                    "value": "v0"
+                  },
+                  {
+                    "name": "DD_TRACE_PEER_SERVICE_DEFAULTS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_SAMPLE_RATE",
+                    "value": "1.0"
+                  },
+                  {
+                    "name": "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_RUNTIME_METRICS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_DOGSTATSD_PORT",
+                    "value": "8125"
+                  },
+                  {
+                    "name": "DD_TAGS",
+                    "value": "app:trace-coffee,team:platform"
+                  },
+                  {
+                    "name": "DD_TRACE_HEADER_TAGS",
+                    "value": ""
+                  },
+                  {
+                    "name": "DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP",
+                    "value": ".*"
+                  },
+                  {
+                    "name": "FAULT_FILE",
+                    "value": "/config/faults.json"
+                  },
+                  {
+                    "name": "DD_ENV",
+                    "value": "lab"
+                  },
+                  {
+                    "name": "DD_VERSION",
+                    "value": "1.0.0"
+                  },
+                  {
+                    "name": "DD_SERVICE",
+                    "value": "order"
+                  },
+                  {
+                    "name": "SERVICE_ROLE",
+                    "value": "order"
+                  },
+                  {
+                    "name": "DD_PROFILING_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "DD_AGENT_HOST",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "fieldPath": "status.hostIP"
+                      }
+                    }
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "faults",
+                    "mountPath": "/config",
+                    "readOnly": true
+                  },
+                  {
+                    "name": "db-password",
+                    "mountPath": "/run/secrets",
+                    "readOnly": true
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "384Mi"
+                  }
+                },
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "runAsUser": 10001,
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 15,
+                  "timeoutSeconds": 3
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 4
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 30
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {}
+              },
+              {
+                "name": "faults",
+                "configMap": {
+                  "name": "faults"
+                }
+              },
+              {
+                "name": "db-password",
+                "secret": {
+                  "secretName": "shop-db",
+                  "items": [
+                    {
+                      "key": "db_app_password",
+                      "path": "db_app_password"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "order",
+        "namespace": "shop"
+      },
+      "spec": {
+        "selector": {
+          "app": "order"
+        },
+        "ports": [
+          {
+            "port": 8000,
+            "targetPort": 8000
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "payment",
+        "namespace": "shop",
+        "labels": {
+          "app": "payment",
+          "tags.datadoghq.com/env": "lab",
+          "tags.datadoghq.com/service": "payment",
+          "tags.datadoghq.com/version": "1.0.0"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "payment"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "payment",
+              "tags.datadoghq.com/env": "lab",
+              "tags.datadoghq.com/service": "payment",
+              "tags.datadoghq.com/version": "1.0.0"
+            },
+            "annotations": {
+              "ad.datadoghq.com/payment.logs": "[{\"source\": \"python\", \"service\": \"payment\"}]",
+              "ad.datadoghq.com/payment.checks": "{\"http_check\": {\"init_config\": {}, \"instances\": [{\"name\": \"payment\", \"url\": \"http://%%host%%:8000/readyz\", \"tags\": [\"env:lab\", \"app:trace-coffee\", \"service:payment\"]}]}}"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "name": "payment",
+                "image": "trace-coffee-payment:1.0.0",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "containerPort": 8000
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "DD_TRACE_AGENT_PORT",
+                    "value": "8126"
+                  },
+                  {
+                    "name": "DD_LOGS_INJECTION",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_PROPAGATION_STYLE",
+                    "value": "datadog,tracecontext"
+                  },
+                  {
+                    "name": "DD_TRACE_SPAN_ATTRIBUTE_SCHEMA",
+                    "value": "v0"
+                  },
+                  {
+                    "name": "DD_TRACE_PEER_SERVICE_DEFAULTS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_TRACE_SAMPLE_RATE",
+                    "value": "1.0"
+                  },
+                  {
+                    "name": "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_RUNTIME_METRICS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "DD_DOGSTATSD_PORT",
+                    "value": "8125"
+                  },
+                  {
+                    "name": "DD_TAGS",
+                    "value": "app:trace-coffee,team:platform"
+                  },
+                  {
+                    "name": "DD_TRACE_HEADER_TAGS",
+                    "value": ""
+                  },
+                  {
+                    "name": "DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP",
+                    "value": ".*"
+                  },
+                  {
+                    "name": "FAULT_FILE",
+                    "value": "/config/faults.json"
+                  },
+                  {
+                    "name": "DD_ENV",
+                    "value": "lab"
+                  },
+                  {
+                    "name": "DD_VERSION",
+                    "value": "1.0.0"
+                  },
+                  {
+                    "name": "DD_SERVICE",
+                    "value": "payment"
+                  },
+                  {
+                    "name": "SERVICE_ROLE",
+                    "value": "payment"
+                  },
+                  {
+                    "name": "DD_PROFILING_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "DD_AGENT_HOST",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "fieldPath": "status.hostIP"
+                      }
+                    }
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "faults",
+                    "mountPath": "/config",
+                    "readOnly": true
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "384Mi"
+                  }
+                },
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "runAsUser": 10001,
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 15,
+                  "timeoutSeconds": 3
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 4
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8000
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 30
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {}
+              },
+              {
+                "name": "faults",
+                "configMap": {
+                  "name": "faults"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "payment",
+        "namespace": "shop"
+      },
+      "spec": {
+        "selector": {
+          "app": "payment"
+        },
+        "ports": [
+          {
+            "port": 8000,
+            "targetPort": 8000
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "postgres",
+        "namespace": "shop"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "postgres"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "postgres",
+              "tags.datadoghq.com/env": "lab",
+              "tags.datadoghq.com/service": "postgres",
+              "tags.datadoghq.com/version": "16"
+            },
+            "annotations": {
+              "ad.datadoghq.com/postgres.checks": "{\"postgres\": {\"init_config\": {}, \"instances\": [{\"host\": \"%%host%%\", \"port\": 5432, \"username\": \"datadog\", \"password\": \"ENC[db_monitor_password]\", \"dbname\": \"shop\", \"dbm\": false, \"tags\": [\"env:lab\", \"service:postgres\"]}]}}"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "postgres",
+                "image": "postgres:16",
+                "args": [
+                  "postgres",
+                  "-c",
+                  "shared_preload_libraries=pg_stat_statements",
+                  "-c",
+                  "track_activity_query_size=4096",
+                  "-c",
+                  "track_io_timing=on"
+                ],
+                "env": [
+                  {
+                    "name": "POSTGRES_USER",
+                    "value": "postgres"
+                  },
+                  {
+                    "name": "POSTGRES_DB",
+                    "value": "shop"
+                  },
+                  {
+                    "name": "POSTGRES_PASSWORD_FILE",
+                    "value": "/run/secrets/db_admin_password"
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 5432
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "512Mi"
+                  }
+                },
+                "readinessProbe": {
+                  "exec": {
+                    "command": [
+                      "pg_isready",
+                      "-U",
+                      "postgres",
+                      "-d",
+                      "shop"
+                    ]
+                  },
+                  "initialDelaySeconds": 10,
+                  "periodSeconds": 5
+                },
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/var/lib/postgresql/data"
+                  },
+                  {
+                    "name": "init",
+                    "mountPath": "/docker-entrypoint-initdb.d"
+                  },
+                  {
+                    "name": "passwords",
+                    "mountPath": "/run/secrets",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "pgdata"
+                }
+              },
+              {
+                "name": "init",
+                "configMap": {
+                  "name": "db-init"
+                }
+              },
+              {
+                "name": "passwords",
+                "secret": {
+                  "secretName": "shop-db"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "postgres",
+        "namespace": "shop"
+      },
+      "spec": {
+        "selector": {
+          "app": "postgres"
+        },
+        "ports": [
+          {
+            "port": 5432
+          }
+        ]
+      }
+    }
+  ]
+}

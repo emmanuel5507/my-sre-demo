@@ -1,0 +1,55 @@
+{
+  "init_config": {},
+  "instances": [
+    {
+      "name": "frontend",
+      "url": "http://frontend:8000/readyz",
+      "timeout": 3,
+      "tags": [
+        "env:lab",
+        "service:frontend",
+        "app:trace-coffee"
+      ]
+    },
+    {
+      "name": "gateway",
+      "url": "http://gateway:8000/readyz",
+      "timeout": 3,
+      "tags": [
+        "env:lab",
+        "service:gateway",
+        "app:trace-coffee"
+      ]
+    },
+    {
+      "name": "user",
+      "url": "http://user:8000/readyz",
+      "timeout": 3,
+      "tags": [
+        "env:lab",
+        "service:user",
+        "app:trace-coffee"
+      ]
+    },
+    {
+      "name": "order",
+      "url": "http://order:8000/readyz",
+      "timeout": 3,
+      "tags": [
+        "env:lab",
+        "service:order",
+        "app:trace-coffee"
+      ]
+    },
+    {
+      "name": "payment",
+      "url": "http://payment:8000/readyz",
+      "timeout": 3,
+      "tags": [
+        "env:lab",
+        "service:payment",
+        "app:trace-coffee"
+      ]
+    }
+  ]
+}

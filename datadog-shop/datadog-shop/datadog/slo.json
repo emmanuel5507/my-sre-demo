@@ -1,0 +1,20 @@
+{
+  "name": "Trace Coffee checkout availability",
+  "type": "metric",
+  "description": "99.5% successful server-side checkout requests over 7 days; 4xx are not server failures. Lab health checks excluded.",
+  "thresholds": [
+    {
+      "timeframe": "7d",
+      "target": 99.5,
+      "warning": 99.9
+    }
+  ],
+  "query": {
+    "numerator": "sum:trace.flask.request.hits{env:lab,service:frontend,resource_name:post_/checkout}.as_count() - sum:trace.flask.request.errors{env:lab,service:frontend,resource_name:post_/checkout}.as_count()",
+    "denominator": "sum:trace.flask.request.hits{env:lab,service:frontend,resource_name:post_/checkout}.as_count()"
+  },
+  "tags": [
+    "app:trace-coffee",
+    "env:lab"
+  ]
+}

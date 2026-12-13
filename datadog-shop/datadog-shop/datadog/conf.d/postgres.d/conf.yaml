@@ -1,0 +1,12 @@
+init_config: {}
+instances:
+  - host: postgres
+    port: 5432
+    username: datadog
+    password: ENC[db_monitor_password]
+    dbname: shop
+    dbm: false
+    tags:
+      - env:lab
+      - service:postgres
+      - app:trace-coffee

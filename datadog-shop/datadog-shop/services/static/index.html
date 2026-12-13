@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Trace Coffee — SRE lab</title><style>body{font:18px system-ui;max-width:780px;margin:10vh auto;padding:24px;background:#101827;color:#e2e8f0}button{background:#a7f3d0;padding:14px 25px;border:0;border-radius:8px;font-size:18px}pre{white-space:pre-wrap;background:#1e293b;padding:20px}small{color:#94a3b8}</style>
+<h1>Trace Coffee</h1><p>One coffee. Five services. One distributed trace.</p><p>Sample coffee · $12.99 · simulated payment</p>
+<button id="buy">Place sample order</button><pre id="result">Ready to checkout.</pre><small>Local observability lab · synthetic users only</small>
+<script>document.getElementById('buy').onclick=async()=>{const out=document.getElementById('result');const start=performance.now();try{const r=await fetch('/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:1})});out.textContent=JSON.stringify({http_status:r.status,elapsed_ms:Math.round(performance.now()-start),...await r.json()},null,2)}catch(e){out.textContent='Request failed: '+e.message}};</script></html>
